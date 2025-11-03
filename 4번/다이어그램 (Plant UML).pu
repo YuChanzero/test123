@@ -1,0 +1,264 @@
+@startuml test
+
+rectangle Entity as ent {
+  class User {
+  }
+
+  abstract class Story {
+    +title: String
+    +description: String
+    +createdAt: Date
+    +updatedAt: Date
+    +episodes: List<Episode>
+    +inviteCode: String
+  }
+
+  class PrivateStory {}
+  class SharedStory {
+    +followers: List<Followers>
+  }
+  class PublicStory {
+    +followers: List<Followers>
+  }
+
+  PrivateStory --|> Story
+  SharedStory --|> Story
+  PublicStory --|> Story
+
+  class Episode {
+    - id: String
+    - title : String
+    - description : String
+    --
+    + Question : List<Question>
+    + AIGeneratedContents : List<AIGeneratedContent>
+  }
+
+
+  class Question {
+    - id : String
+    - text : String
+    --
+    + answers : List<Answer>
+  }
+  class Answer {
+    - id: String
+    - text : String
+  }
+
+  Question *-- Answer
+  Question -* Episode
+
+  interface AIGeneratedContent {}
+
+  class Quiz {}
+  class MemoryCard {}
+
+  Quiz --|> AIGeneratedContent
+  MemoryCard --|> AIGeneratedContent
+
+  class PrivateNote {
+    +userId: String
+    +shareNote(noteId: String, userId: String): void
+    +generateShareLink(noteId: String): String
+  }
+
+  class SharedNote {
+    -sharedWithUsers: List<String>
+    +addSharedUser(noteId: String, userId: String): void
+    +removeSharedUser(noteId: String, userId: String): void
+    +acceptShareLink(shareLink: String, userId: String): void
+  }
+
+  interface Note {
+    -id: String
+    -title: String
+    -content: String
+    -createdAt: Date
+    -updatedAt: Date
+    +createNote(title: String, content: String): Note
+    +updateNote(id: String, title: String, content: String): Note
+    +deleteNote(id: String): void
+    +setTitleToCurrentTime(): void
+  }
+
+  PrivateNote --|> Note
+  SharedNote --|> Note
+
+  class Follower {}
+
+  User *-- Follower
+  Story *-- Follower
+}
+
+rectangle Repository {
+  interface "<<Spring>> UserRepository" as UserRepository {}
+  interface "<<Spring>> StoryRepository" as StoryRepository {
+    + findById(storyId: String): Story
+    + findByInviteCode(inviteCode: String): Story
+  }
+  interface "<<Spring>> EpisodeRepository" as EpisodeRepository {
+    + create(episode : Episode) : Episode
+    + delete(episodeId : String)
+  }
+  interface "<<Spring>> QuestionRepository" as QuestionRepository {
+    + create(question: Question) : Question
+    + delete(questionId : String)
+  }
+  interface "<<Spring>> AnswerRepository" as AnswerRepository {
+    + create(answer : Answer) : Answer
+    + delete(answerId : String)
+  }
+  interface "<<Spring>> QuizRepository" as QuizRepository {}
+  interface "<<Spring>> MemoryCardRepository" as MemoryCardRepository {}
+   interface "<<Spring>> NoteRepository" as NoteRepository {
+    +createNote(note: Note): Note
+    +deleteNote(noteId: String): void
+    +findNoteById(noteId: String): Note
+    +findNotesByUserId(userId: String): List<Note>
+    +createSharedNote(privateNote: PrivateNote, userId: String): SharedNote
+    +addSharedUser(noteId: String, userId: String): void
+    +findNoteByShareLink(shareLink: String): SharedNote
+  }
+  interface "<<Spring>> FollowerRepository" as FollowerRepository {}
+}
+ent <--- Repository
+
+rectangle Service {
+  class "<<Spring>> LoginService" as LoginService {}
+  class "<<Spring>> UserCRUDService" as UserCRUDService {}
+  class "<<Spring>> StoryCRUDService" as StoryCRUDService {
+    -StoryRepository: StoryRepository
+    -episodeCRUDService: EpisodeCRUDService
+
+    +createStory(userId: String, request: CreateStoryRequest)
+    +updateStory(userId: String, storyId: String, request: UpdateStoryRequest)
+    +deleteStory(userId: String, storyId: String)
+  }
+  StoryCRUDService --> EpisodeCRUDService
+
+  class "<<Spring>> StoryInviteService" as StoryInviteService {
+    -StoryRepository: StoryRepository
+    +generateInviteCode(userId: String, storyId: String)
+    +acceptInvite(userId: String, inviteLink: String)
+  }
+  class "<<Spring>> EpisodeCRUDService" as EpisodeCRUDService {
+    -EpisodeRepository: EpisodeRepository
+    + createEpisode(request: CreateEpisodeRequest) : Episode
+    + updateEpisode(episodeId: String, request: UpdateEpisodeRequest): Episode
+    + deleteEpisode(episodeId: String)
+  }
+  class "<<Spring>> QuestionService" as QuestionCRUDService {
+    -QuestionRepository: QuestionRepository
+    + createQuestion(episodeId: String, request: CreateQuestionRequest): Question
+    + updateQuestion(questionId: String, request: UpdateQuestionRequest): Question
+    + deleteQuestion(questionId: String)
+  }
+  class "<<Spring>> AnswerService" as AnswerService{
+    -AnswerRepository: AnswerRepository
+    + createAnswer(questionId: String, request: CreateAnswerRequest): Answer
+    + updateAnswer(answerId: String, request: UpdateAnswerRequest): Answer
+    + deleteAnswer(answerId: String)
+  }
+  class "<<Spring>> QuizService" as QuizCRUDService {}
+  class "<<Spring>> MemoryCardCRUDService" as MemoryCardCRUDService {}
+  class "<<Spring>> NoteService" as NoteCRUDService {
+    -NoteRepository: NoteRepository
+    +createNote(userId: String, title: String, content: String): Note
+    +updateNote(userId: String, noteId: String, title: String, content: String): Note
+    +deleteNote(userId: String, noteId: String): void
+    +shareNote(userId: String, noteId: String, sharedUserId: String): void
+    +generateShareLink(userId: String, noteId: String): String
+    +acceptShareLink(userId: String, shareLink: String): void
+    +addSharedUser(userId: String, noteId: String, sharedUserId: String): void
+    +removeSharedUser(userId: String, noteId: String, sharedUserId: String): void
+    +findNotesByUserId(userId: String): List<Note>
+    +setTitleToCurrentTime(note: Note): void
+  }
+  class "<<Spring>> FollowerCRUDService" as FollowerCRUDService {}
+}
+
+Repository <--- Service
+
+rectangle Controller {
+  class "<<Spring>> LoginController" as LoginController {}
+  class "<<Spring>> UserController" as UserController {}
+  class "<<Spring>> StoryController" as StoryController {
+    - storyInviteService: StoryInviteService
+    - storyCRUDService: StoryCRUDService
+    + generateInviteCode(userId: String, storyId: String): String
+    + acceptInvite(userId: String, inviteCode: String)
+
+    + createStory(userId: String, request: CreateStoryRequest): StoryResponse
+    + updateStory(userId: String, storyId: String, request: UpdateStoryRequest): StoryResponse
+    + deleteStory(userId: String, storyId: String)
+    + findMyStory(userId: String): StoryResponse[]
+  }
+  class "<<Spring>> EpisodeController" as EpisodeController {
+    - episodeCRUDService: EpisodeCRUDService
+
+    + createEpisode(request: CreateEpisodeRequest): EpisodeResponse
+    + updateEpisode(episodeId: String, request: UpdateEpisodeRequest): EpisodeResponse
+    + deleteEpisode(episodeId: String)
+  }
+  class "<<Spring>> QuestionController" as QuestionController {
+    - questionService: QuestionService
+
+    + createQuestion(episodeId: String, request: CreateQuestionRequest): QuestionResponse
+    + updateQuestion(questionId: String, request: UpdateQuestionRequest): QuestionResponse
+    + deleteQuestion(questionId: String)
+  }
+  class "<<Spring>> AnswerController" as AnswerController{
+    - answerService: AnswerService
+
+    + createAnswer(questionId: String, request: CreateAnswerRequest): AnswerResponse
+    + updateAnswer(answerId: String, request: UpdateAnswerRequest): AnswerResponse
+    + deleteAnswer(answerId: String)
+  }
+  class "<<Spring>> QuizController" as QuizController {}
+  class "<<Spring>> MemoryCardController" as MemoryCardController {}
+ class "<<Spring>> NoteController" as NoteController {
+    - noteService: NoteService
+
+    +createNote(userId: String, request: CreateNoteRequest): NoteResponse
+    +updateNote(userId: String, noteId: String, request: UpdateNoteRequest): NoteResponse
+    +deleteNote(userId: String, noteId: String): void
+    +shareNote(userId: String, noteId: String, sharedUserId: String): void
+    +generateShareLink(userId: String, noteId: String): ShareLinkResponse
+    +acceptShareLink(userId: String, shareLinkId: String): void
+    +getSharedNotes(userId: String): List<NoteResponse>
+  }
+  class "<<Spring>> FollowerController" as FollowerController {}
+}
+
+Service <--- Controller
+
+rectangle Ai {
+  class "OpenAI" as OpenAI {}
+}
+
+Service <---- Ai
+
+rectangle DTO {
+  class "CreateStoryRequest" as CreateStoryRequest {}
+  class "UpdateStoryRequest" as UpdateStoryRequest {}
+  class "StoryResponse" as StoryResponse {}
+
+  class "CreateQuestionRequest" as CreateQuestionRequest {}
+  class "UpdateQuestionRequest" as UpdateQuestionRequest {}
+  class "QuestionResponse" as QuestionResponse {}
+
+  class "CreateAnswerRequest" as CreateAnswerRequest {}
+  class "UpdateAnswerRequest" as UpdateAnswerRequest {}
+  class "AnswerResponse" as AnswerResponse {}
+
+  class "CreateEpisodeRequest" as CreateEpisodeRequest {}
+  class "UpdateEpisodeRequest" as UpdateEpisodeRequest {}
+  class "EpisodeResponse" as EpisodeResponse {}
+
+  class "CreateNoteRequest" as CreateNoteRequest {}
+  class "UpdateNoteRequest" as UpdateNoteRequest {}
+  class "NoteResponse" as NoteResponse {}
+}
+
+@enduml
